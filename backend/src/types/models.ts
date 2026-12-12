@@ -56,6 +56,8 @@ export interface DatabaseSchema {
   events: Event[];
   attendees: EventAttendee[];
   notifications: Notification[];
+  sentInAppReminders?: string[];
+  sentDiscordReminders?: string[];
 }
 
 export interface CreateCalendarInput {

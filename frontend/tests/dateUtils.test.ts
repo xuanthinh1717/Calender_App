@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addDaysToDateOnly,
   calculateEventDurationMinutes,
   expandRecurringEvent,
   filterEvents,
   formatDateOnly,
   formatToIsoUtc,
-  getDueReminders
+  fromFormInputValue,
+  getDueReminders,
+  toFormInputValue
 } from '../src/utils/dateUtils';
 import { Event } from '../src/types/models';
 
@@ -156,6 +159,76 @@ describe('Frontend Date & Calendar Utilities Unit Tests', () => {
       expect(due[0].reminderMinute).toBe(10);
       expect(due[0].event.id).toBe('evt-test-1');
       expect(due[0].message).toContain('10 phút');
+    });
+  });
+
+  describe('Additional Edge-Case Tests', () => {
+    it('throws on invalid date/time inputs for formatDateOnly and formatToIsoUtc', () => {
+      expect(() => formatDateOnly('')).toThrow();
+      expect(() => formatDateOnly('not-a-date')).toThrow();
+      expect(() => formatDateOnly('2026-02-30')).toThrow();
+      expect(() => formatDateOnly(new Date('invalid'))).toThrow();
+
+      expect(() => formatToIsoUtc('')).toThrow();
+      expect(() => formatToIsoUtc('invalid-iso')).toThrow();
+      expect(() => formatToIsoUtc('2026-02-30T10:00:00.000Z')).toThrow();
+      expect(() => formatToIsoUtc(new Date('invalid'))).toThrow();
+    });
+
+    it('converts between storage format and HTML input values via toFormInputValue & fromFormInputValue', () => {
+      expect(toFormInputValue('2026-11-20', true)).toBe('2026-11-20');
+      expect(fromFormInputValue('2026-11-20', true)).toBe('2026-11-20');
+
+      const originalIso = '2026-11-04T02:30:00.000Z';
+      const localInput = toFormInputValue(originalIso, false);
+      expect(localInput).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+      expect(fromFormInputValue(localInput, false)).toBe(originalIso);
+    });
+
+    it('expands MONTHLY (with month-end clamping) and YEARLY recurring events', () => {
+      const monthlyEvent: Event = {
+        ...sampleTimedEvent,
+        startTime: '2026-01-31T08:00:00.000Z',
+        endTime: '2026-01-31T09:00:00.000Z',
+        recurrence: {
+          frequency: 'MONTHLY',
+          count: 3
+        }
+      };
+
+      const monthlyInstances = expandRecurringEvent(monthlyEvent);
+      expect(monthlyInstances).toHaveLength(3);
+      expect(monthlyInstances[0].start).toBe('2026-01-31T08:00:00.000Z');
+      expect(monthlyInstances[1].start).toBe('2026-02-28T08:00:00.000Z');
+      expect(monthlyInstances[2].start).toBe('2026-03-31T08:00:00.000Z');
+      expect(monthlyInstances[2].extendedProps.isRecurringInstance).toBe(true);
+
+      const yearlyEvent: Event = {
+        ...sampleAllDayEvent,
+        startTime: '2026-11-10',
+        endTime: '2026-11-11',
+        recurrence: {
+          frequency: 'YEARLY',
+          count: 3
+        }
+      };
+
+      const yearlyInstances = expandRecurringEvent(yearlyEvent);
+      expect(yearlyInstances).toHaveLength(3);
+      expect(yearlyInstances[0].start).toBe('2026-11-10');
+      expect(yearlyInstances[1].start).toBe('2027-11-10');
+      expect(yearlyInstances[1].end).toBe('2027-11-11');
+      expect(yearlyInstances[2].start).toBe('2028-11-10');
+    });
+
+    it('shifts date-only strings accurately with addDaysToDateOnly and ignores ALL category filter', () => {
+      expect(addDaysToDateOnly('2026-11-30', 1)).toBe('2026-12-01');
+      expect(addDaysToDateOnly('2026-12-01', -1)).toBe('2026-11-30');
+
+      const filtered = filterEvents([sampleTimedEvent, sampleAllDayEvent], {
+        category: 'ALL'
+      });
+      expect(filtered).toHaveLength(2);
     });
   });
 });

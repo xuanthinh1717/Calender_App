@@ -4,6 +4,7 @@ import calendarsRouter from './routes/calendars';
 import eventsRouter from './routes/events';
 import attendeesRouter from './routes/attendees';
 import notificationsRouter from './routes/notifications';
+import remindersRouter from './routes/reminders';
 
 const app = express();
 
@@ -22,6 +23,7 @@ app.use('/api/calendars', calendarsRouter);
 app.use('/api/events', eventsRouter);
 app.use('/api/attendees', attendeesRouter);
 app.use('/api/notifications', notificationsRouter);
+app.use('/api/reminders', remindersRouter);
 
 if (require.main === module) {
   const port = Number(process.env.PORT) || 4000;
